@@ -3,7 +3,7 @@ import pandas as pd
 from datetime import date
 from backend.rental_module import Rental
 from file_handling.rental_storage import load_rentals, add_rental
-from file_handling.vehicle_storage import load_vehicles
+from file_handling.vehicle_storage import load_vehicles, update_vehicle
 
 def _vehicle_id(vehicle):
     if hasattr(vehicle, "vehicle_id"):
@@ -37,11 +37,23 @@ def show_rental_ui():
             submitted = st.form_submit_button("Create Rental")
         if submitted:
             try:
-                rental = Rental(rental_id, customer_id, vehicle_options[selected_label],
-                                start_date.isoformat(), end_date.isoformat())
+                vehicle_id = vehicle_options[selected_label]
+
+                rental = Rental(
+                    rental_id,
+                    customer_id,
+                    vehicle_id,
+                    start_date.isoformat(),
+                    end_date.isoformat()
+                )
+
                 add_rental(rental)
+
+                update_vehicle(vehicle_id, {"available": False})
+
                 st.success("Rental booking saved successfully.")
                 st.rerun()
+
             except Exception as error:
                 st.error(str(error))
 
