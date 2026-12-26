@@ -8,16 +8,15 @@ class Customer:
     email: str = ""
     notes: str = ""
 
-    def __post_init__(self):
-        self.customer_id=str(self.customer_id).strip(); self.name=str(self.name).strip()
-        self.phone=str(self.phone).strip(); self.email=str(self.email).strip(); self.notes=str(self.notes).strip()
-        if not self.customer_id or not self.name or not self.phone:
-            raise ValueError("Customer ID, name and phone are required.")
-        if not self.phone.replace("+","").replace("-","").replace(" ","").isdigit():
-            raise ValueError("Enter a valid phone number.")
-
-    def to_dict(self): return asdict(self)
+    def to_dict(self):
+        return asdict(self)
 
     @classmethod
-    def from_dict(cls,data):
-        return cls(data.get("customer_id",data.get("id","")),data.get("name",""),data.get("phone",""),data.get("email",""),data.get("notes",""))
+    def from_dict(cls, data):
+        return cls(
+            customer_id=str(data.get("customer_id", "")),
+            name=data.get("name", ""),
+            phone=data.get("phone", ""),
+            email=data.get("email", ""),
+            notes=data.get("notes", "")
+        )
