@@ -1,47 +1,144 @@
+
 import streamlit as st
 import pandas as pd
 from datetime import date
+
 from backend.rental_module import Rental
-from file_handling.rental_storage import load_rentals,add_rental,update_rental_status
-from file_handling.vehicle_storage import load_vehicles
+from file_handling.rental_storage import (
+    load_rentals,
+    add_rental,
+    update_rental_status
+)
 from file_handling.customer_storage import load_customers
+from file_handling.vehicle_storage import load_vehicles
+
 
 def show_rental_ui():
-    st.header("Rental Booking and Management")
-    booking_tab,manage_tab=st.tabs(["New Booking","Manage Rentals"])
-    with booking_tab:
-        customers=load_customers(); vehicles=[v for v in load_vehicles() if v.available]
-        if not customers: st.warning("Register a customer before creating a booking.")
-        elif not vehicles: st.warning("No available vehicles. Add or release a vehicle first.")
-        else:
-            customer_labels={f"{c.customer_id} - {c.name}":c.customer_id for c in customers}
-            vehicle_labels={f"{v.vehicle_id} - {v.brand} {v.model}":v.vehicle_id for v in vehicles}
-            with st.form("week3_rental_booking_form"):
-                rid=st.text_input("Rental ID"); customer_label=st.selectbox("Customer",list(customer_labels)); vehicle_label=st.selectbox("Available Vehicle",list(vehicle_labels))
-                start=st.date_input("Start Date",value=date.today()); end=st.date_input("End Date",value=date.today())
-                submitted=st.form_submit_button("Create Rental")
-            if submitted:
+    st.header("Advanced Rental Management")
+
+    customers = load_customers()
+    vehicles = load_vehicles()
+
+    st.subheader("Create New Rental")
+
+    available_vehicles = [v for v in vehicles if v.available]
+
+    if not customers:
+        st.warning("Register a customer first.")
+    elif not available_vehicles:
+        st.warning("No available vehicles found.")
+    else:
+        customer_options = {
+            f"{c.customer_id} - {c.name}": c.customer_id
+            for c in customers
+        }
+
+        vehicle_options = {
+            f"{v.vehicle_id} - {v.brand} {v.model}": v.vehicle_id
+            for v in available_vehicles
+        }
+
+        with st.form("advanced_rental_form"):
+            rental_id = st.text_input("Rental ID")
+
+            selected_customer = st.selectbox(
+                "Select Customer",
+                list(customer_options.keys())
+            )
+
+            selected_vehicle = st.selectbox(
+                "Select Available Vehicle",
+                list(vehicle_options.keys())
+            )
+
+            start_date = st.date_input(
+                "Start Date",
+                value=date.today(),
+                min_value=date.today()
+            )
+
+            end_date = st.date_input(
+                "End Date",
+                value=date.today(),
+                min_value=date.today()
+            )
+
+            submitted = st.form_submit_button("Create Rental")
+
+        if submitted:
+            try:
+                rental = Rental(
+                    rental_id=rental_id,
+                    customer_id=customer_options[selected_customer],
+                    vehicle_id=vehicle_options[selected_vehicle],
+                    start_date=start_date.isoformat(),
+                    end_date=end_date.isoformat()
+                )
+
+                add_rental(rental)
+                st.success("Rental booking created successfully!")
+                st.rerun()
+
+            except Exception as error:
+                st.error(str(error))
+
+    st.divider()
+    st.subheader("Rental Records")
+
+    rentals = load_rentals()
+
+    if rentals:
+        st.dataframe(
+            pd.DataFrame([r.to_dict() for r in rentals]),
+            use_container_width=True
+        )
+
+        st.subheader("Manage Rental Status")
+
+        active_rentals = [
+            r for r in rentals
+            if r.status in {"Booked", "Active"}
+        ]
+
+        if active_rentals:
+            options = {
+                f"{r.rental_id} - {r.status}": r.rental_id
+                for r in active_rentals
+            }
+
+            selected = st.selectbox(
+                "Select Rental",
+                list(options.keys())
+            )
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                if st.button("Activate Rental"):
+                    try:
+                        update_rental_status(options[selected], "Active")
+                        st.success("Rental activated!")
+                        st.rerun()
+                    except Exception as error:
+                        st.error(str(error))
+
+            with col2:
+                if st.button("Complete Rental"):
+                    try:
+                        update_rental_status(options[selected], "Completed")
+                        st.success("Rental completed!")
+                        st.rerun()
+                    except Exception as error:
+                        st.error(str(error))
+
+            if st.button("Cancel Rental"):
                 try:
-                    rental=Rental(rid,customer_labels[customer_label],vehicle_labels[vehicle_label],start.isoformat(),end.isoformat())
-                    add_rental(rental); st.success("Booking saved and vehicle marked unavailable."); st.rerun()
-                except Exception as e: st.error(str(e))
-    with manage_tab:
-        rentals=load_rentals()
-        if rentals:
-            st.dataframe(pd.DataFrame([r.to_dict() for r in rentals]),use_container_width=True)
-            active=[r for r in rentals if r.status in {"Booked","Active"}]
-            if active:
-                rid=st.selectbox("Select Rental ID",[r.rental_id for r in active])
-                selected=next(r for r in active if r.rental_id==rid)
-                st.write(f"Current status: **{selected.status}**")
-                col1,col2=st.columns(2)
-                if col1.button("Mark Active"):
-                    try: update_rental_status(rid,"Active"); st.success("Rental marked active."); st.rerun()
-                    except Exception as e: st.error(str(e))
-                if col2.button("Complete Rental"):
-                    try: update_rental_status(rid,"Completed"); st.success("Rental completed; vehicle is available again."); st.rerun()
-                    except Exception as e: st.error(str(e))
-                if st.button("Cancel Rental"):
-                    try: update_rental_status(rid,"Cancelled"); st.success("Rental cancelled; vehicle is available again."); st.rerun()
-                    except Exception as e: st.error(str(e))
-        else: st.info("No rental records found.")
+                    update_rental_status(options[selected], "Cancelled")
+                    st.success("Rental cancelled!")
+                    st.rerun()
+                except Exception as error:
+                    st.error(str(error))
+        else:
+            st.info("No active or booked rentals.")
+    else:
+        st.info("No rental records found.")
